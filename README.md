@@ -145,6 +145,25 @@ apps/client/dist/
 
 Каталог `dist/` должен обслуживаться обычным HTTPS static server/reverse proxy (например, nginx). Текущий `client` service в `compose.yaml` запускает Vite dev server и предназначен для разработки/I-0 проверки, а не для production serving.
 
+### Production через Docker Compose
+
+Production-конфигурация находится в `compose.prod.yaml`: nginx раздаёт собранный клиент и проксирует `/api/` на API, PostgreSQL, Redis и NATS не публикуются на хост. Контейнеры API и worker получают `host.docker.internal:host-gateway` для доступа к сервисам хоста. Образы собираются без монтирования исходников. Данные PostgreSQL и NATS хранятся в Docker volumes.
+
+1. Скопируйте `.env.production.example` в `.env.production` и заполните реальные пароли, два независимых случайных секрета длиной не менее 32 символов, публичный HTTPS origin, SMTP и приватное S3-хранилище. Пароль PostgreSQL в URL должен совпадать с `POSTGRES_PASSWORD`; специальные символы в URL необходимо кодировать. Не коммитьте файл с секретами.
+2. Настройте внешний HTTPS reverse proxy на `127.0.0.1:8080`, передающий запросы на тот же origin, включая `/api/`. По умолчанию порт доступен только локально; адрес и порт можно изменить через `AGROPOLIA_HTTP_BIND` и `AGROPOLIA_HTTP_PORT`.
+3. Соберите образы, запустите зависимости, выполните миграции и запустите приложение:
+
+```bash
+cp .env.production.example .env.production
+# Отредактируйте .env.production перед продолжением.
+docker compose --env-file .env.production -f compose.prod.yaml build
+docker compose --env-file .env.production -f compose.prod.yaml up -d --wait postgres redis nats
+docker compose --env-file .env.production -f compose.prod.yaml run --rm --no-deps backend-api alembic upgrade head
+docker compose --env-file .env.production -f compose.prod.yaml up -d --wait
+```
+
+При обновлении повторите сборку и миграцию до запуска новой версии приложения; для несовместимых миграций предусмотрите окно обслуживания и резервную копию. Проверить состояние можно командой `docker compose --env-file .env.production -f compose.prod.yaml ps`, журналы — `docker compose --env-file .env.production -f compose.prod.yaml logs -f`. Обычная остановка: `docker compose --env-file .env.production -f compose.prod.yaml down`; ключ `-v` удаляет данные.
+
 ### 4. Требования к серверу
 
 Формальный production capacity sizing в ФТЗ пока не определён. Ниже — инженерный минимум для I-0/dev/stage deployment, а не SLA production.
