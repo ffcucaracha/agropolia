@@ -31,7 +31,7 @@
 6. Откройте Actions → Android APK → Run workflow из main, build_type = release. Для первой версии version_code = 1, для второго опубликованного APK 2, затем 3 и так далее: **versionCode должен расти**.
 7. GitHub Actions соберёт APK, подпишет его через apksigner и проверит подпись. В Artifacts будут **agropolia-release.apk** и SHA256SUMS.txt. Подписанный APK вручную загружаете в RuStore Alpha для четырёх приглашённых тестировщиков.
 
-Примечание: Android build успешен ≠ Android приложение полностью работает. Сейчас CORS backend настроен только на AGROPOLIA_WEB_ORIGIN, а Capacitor Android WebView может посылать Origin: https://localhost. Нужно отдельно добавить этот адрес в разрешённые доверенные origins backend с тестом и сохранить web origin. На Android обязателен доверенный HTTPS сертификат, поддерживающий IP-адрес в SAN. Не отключайте проверку TLS ради тестов.
+Примечание: Android build успешен ≠ Android приложение полностью работает. Сейчас CORS backend настроен только на AGROPOLIA_WEB_ORIGIN, а Capacitor Android WebView может посылать Origin: https://localhost. Backend уже разрешает https://localhost через AGROPOLIA_ANDROID_ORIGIN (по умолчанию https://localhost), вместе с AGROPOLIA_WEB_ORIGIN. Добавлен интеграционный CORS preflight test. После merge необходимо реально пересобрать и развернуть backend; сам APK пересобирать для исправления CORS не нужно. На Android обязателен доверенный HTTPS сертификат, поддерживающий IP-адрес в SAN. Не отключайте проверку TLS ради тестов.
 
 ## 2. Первичная настройка сервера
 
@@ -85,3 +85,10 @@ GitHub-hosted runner должен иметь возможность подклю
 - Подтвердить совместимость старых Android APK с новым backend и не повышать AGROPOLIA_ANDROID_MINIMUM_SUPPORTED_VERSION преждевременно.
 
 **Статус:** workflow и инструкция подготовлены; реальные секреты, доступ по SSH, выпуск APK и production deployment требуют отдельной конфигурации и проверки.
+
+## Диагностика Failed to fetch в Android APK
+
+1. Сервер должен отвечать на `https://195.19.209.119/api/v1/config/auth` с телефона; адрес и порт 443 должны быть доступны в мобильной сети.
+2. На backend CORS разрешает `AGROPOLIA_WEB_ORIGIN` и `AGROPOLIA_ANDROID_ORIGIN=https://localhost`. Проверка preflight: `curl -i -X OPTIONS https://195.19.209.119/api/v1/auth/otp/request -H 'Origin: https://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,x-client-platform,x-client-version'`. Ожидается 200 и `access-control-allow-origin: https://localhost`.
+3. TLS сертификат на сервере должен содержать IP SAN `195.19.209.119`, быть действительным и иметь цепочку доверия Android. Никогда не используйте отключение проверки сертификатов или `android:usesCleartextTraffic=true` для решения этой ошибки.
+4. После внесения server-side исправления выполните deployment backend. Если CORS появился, но запросы всё ещё падают, проверяйте в Chrome DevTools remote debugging Android WebView конкретную ошибку Network/Console (например `net::ERR_CERT_AUTHORITY_INVALID`).
