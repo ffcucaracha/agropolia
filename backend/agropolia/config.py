@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     otp_secret: str = "development-only-change-me-too"
     dev_otp_code: str = "000000"
     web_origin: str = "http://localhost:5173"
+    android_origin: str = "https://localhost"
     cookie_secure: bool = False
 
     auth_email_enabled: bool = True
