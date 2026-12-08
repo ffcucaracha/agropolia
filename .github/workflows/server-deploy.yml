@@ -21,18 +21,19 @@ jobs:
     environment: production
     timeout-minutes: 50
     env:
-      DEPLOY_HOST: ${{ vars.SERVER_SSH_HOST }
-      DEPLOY_USER: ${{ vars.SERVER_SSH_USER }
-      DEPLOY_PORT: ${{ vars.SERVER_SSH_PORT || '22' }
-      DEPLOY_PATH: ${{ vars.SERVER_DEPLOY_PATH || '/opt/agropolia' }
-      SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }
-      SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }
+      DEPLOY_HOST: ${{ vars.SERVER_SSH_HOST }}
+      DEPLOY_USER: ${{ vars.SERVER_SSH_USER }}
+      DEPLOY_PORT: ${{ vars.SERVER_SSH_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.SERVER_DEPLOY_PATH || '/opt/agropolia' }}
+      SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+      CONFIRMATION: ${{ inputs.confirmation }}
     steps:
       - name: Restrict production deployment
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo 'Only main can be deployed' >&2; exit 1; }
-          [[ '${{ inputs.confirmation }' == 'DEPLOY' ]] || { echo 'Confirmation must be DEPLOY' >&2; exit 1; }
+          [[ "$CONFIRMATION" == 'DEPLOY' ]] || { echo 'Confirmation must be DEPLOY' >&2; exit 1; }
           [[ -n "$DEPLOY_HOST" && -n "$DEPLOY_USER" && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
             echo 'Missing production environment vars/secrets' >&2; exit 1;
           }
