@@ -1,0 +1,98 @@
+name: Deploy backend and frontend to server
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/server-deploy.yml'
+      - 'scripts/deploy/**'
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type DEPLOY to confirm server update'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agropolia-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deploy shell syntax
+        run: bash -n scripts/deploy/deploy-server.sh
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 50
+    env:
+      DEPLOY_HOST: ${{ vars.SERVER_SSH_HOST }}
+      DEPLOY_USER: ${{ vars.SERVER_SSH_USER }}
+      DEPLOY_PORT: ${{ vars.SERVER_SSH_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.SERVER_DEPLOY_PATH || '/opt/agropolia' }}
+      SSH_PRIVATE_KEY: ${{ secrets.SERVER_SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SERVER_SSH_KNOWN_HOSTS }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Restrict production deployment
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == 'refs/heads/main' ]] || { echo 'Only main can be deployed' >&2; exit 1; }
+          [[ "$CONFIRMATION" == 'DEPLOY' ]] || { echo 'Confirmation must be DEPLOY' >&2; exit 1; }
+          [[ -n "$DEPLOY_HOST" && -n "$DEPLOY_USER" && -n "$SSH_PRIVATE_KEY" && -n "$SSH_KNOWN_HOSTS" ]] || {
+            echo 'Missing production environment vars/secrets' >&2; exit 1;
+          }
+          [[ "$DEPLOY_PORT" =~ ^[0-9]+$ ]] || { echo 'SERVER_SSH_PORT must be numeric' >&2; exit 1; }
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9_./-]+$ && "$DEPLOY_PATH" != *..* ]] || {
+            echo 'SERVER_DEPLOY_PATH must be a safe absolute path' >&2; exit 1;
+          }
+
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure pinned SSH host key
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/agropolia-ssh"
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/agropolia-ssh/id_ed25519"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/agropolia-ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/agropolia-ssh/"*
+
+      - name: Transfer release sources to server
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/agropolia-ssh/id_ed25519"
+          known="$RUNNER_TEMP/agropolia-ssh/known_hosts"
+          ssh -i "$key" -p "$DEPLOY_PORT" \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "mkdir -p '$DEPLOY_PATH/releases/$GITHUB_SHA'"
+          rsync -az --delete \
+            --exclude='/.git/' \
+            --exclude='/.env' \
+            --exclude='/.env.production' \
+            --exclude='/node_modules/' \
+            --exclude='/apps/client/android/' \
+            --exclude='/apps/client/ios/' \
+            --exclude='/.github/' \
+            -e "ssh -i $key -p $DEPLOY_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known" \
+            ./ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/releases/$GITHUB_SHA/"
+
+      - name: Build on server, migrate and verify
+        run: |
+          set -euo pipefail
+          key="$RUNNER_TEMP/agropolia-ssh/id_ed25519"
+          known="$RUNNER_TEMP/agropolia-ssh/known_hosts"
+          ssh -i "$key" -p "$DEPLOY_PORT" \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$known" \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "bash -s -- '$DEPLOY_PATH' '$GITHUB_SHA'" < scripts/deploy/deploy-server.sh

@@ -17,7 +17,7 @@
     "@tanstack/react-query": "5.104.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-router-dom": "7.18.3",
+    "react-router-dom": "7.18.7",
     "zustand": "5.0.15",
     "@capacitor/background-runner": "3.0.0",
     "@capacitor/camera": "8.2.4",

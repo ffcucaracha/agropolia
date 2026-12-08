@@ -290,3 +290,10 @@ credentials in your secret store. Files stay in private buckets; no public URLs.
 Web offline operations are synchronized on reconnect/reopening the tab. Background
 sync after the browser process closes is not guaranteed. Native mobile readiness
 is tracked separately.
+
+
+### Автоматизация Android APK и серверного выпуска
+
+Добавлены независимые GitHub Actions: `Android APK` (debug APK при PR, подписанный release APK по ручному запуску из `main`) и `Deploy backend and frontend to server` (ручная сборка Docker-образов на сервере и развёртывание только из `main` через SSH). Подробная настройка секретов, GitHub Environments, RuStore Alpha и серверного `.env.production`: [docs/operations/mobile-server-ci-cd.md](docs/operations/mobile-server-ci-cd.md).
+
+Обратите внимание: сами workflow не публикуют APK в RuStore, не создают production secrets и не исправляют native CORS. Перед реальным Android-тестированием необходимо проверить HTTPS по IP и CORS для Capacitor origin; перед серверной выкладкой – настройку SSH, резервную копию БД и production Compose.
