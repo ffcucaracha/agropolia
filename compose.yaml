@@ -45,6 +45,8 @@ services:
     build:
       context: ./backend
     env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["uvicorn", "agropolia.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
     volumes:
       - ./backend:/app
@@ -63,6 +65,8 @@ services:
     build:
       context: ./backend
     env_file: .env
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     command: ["python", "-m", "agropolia.shared.worker"]
     volumes:
       - ./backend:/app
