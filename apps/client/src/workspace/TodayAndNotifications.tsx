@@ -105,6 +105,10 @@ export function SettingsPage() {
       {error != null && <ErrorMessage error={error} />}
     </section>
     <section className="workspace-panel">
+      <h2>Документы</h2>
+      <Link to="/privacy-policy">Политика обработки персональных данных</Link>
+    </section>
+    <section className="workspace-panel">
       <h2>Очередь синхронизации</h2>
       <p className="muted">Изменения без сети сохраняются в этом браузере. Отключение сессии очищает локальные данные.</p>
       {pending.length === 0 && <p>Все операции отправлены.</p>}

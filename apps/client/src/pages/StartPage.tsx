@@ -14,6 +14,7 @@ export function StartPage() {
         <Link className="button primary" to="/auth/register">Зарегистрироваться</Link>
         <Link className="button secondary" to="/auth/login">Войти</Link>
       </div>
+      <p><Link to="/privacy-policy">Политика обработки персональных данных</Link></p>
     </section>
   </Layout>
 }

@@ -6,6 +6,7 @@ import { VersionGate } from './components/VersionGate'
 import { LoginPage } from './pages/LoginPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { StartPage } from './pages/StartPage'
+import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage'
 import { WorkspaceLayout } from './workspace/WorkspaceLayout'
 import { FieldDetailPage, FieldFormPage, FieldsPage } from './workspace/FieldsPages'
 import { ObservationDetailPage, ObservationFormPage, ObservationsPage } from './workspace/ObservationsPages'
@@ -19,6 +20,7 @@ export function App() {
   if (!hydrated) return <main className="shell"><section className="card"><p>Загрузка…</p></section></main>
 
   return <VersionGate><Routes>
+    <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
     <Route path="/start" element={<StartPage />} />
     <Route path="/auth/login" element={<LoginPage />} />
     <Route path="/auth/register" element={<RegisterPage />} />
