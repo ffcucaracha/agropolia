@@ -1,6 +1,10 @@
 name: Deploy backend and frontend to server
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/server-deploy.yml'
+      - 'scripts/deploy/**'
   workflow_dispatch:
     inputs:
       confirmation:
@@ -16,7 +20,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate deploy shell syntax
+        run: bash -n scripts/deploy/deploy-server.sh
+
   deploy:
+    if: github.event_name == 'workflow_dispatch'
+    needs: validate
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 50
