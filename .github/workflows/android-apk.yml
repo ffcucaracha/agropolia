@@ -95,6 +95,16 @@ jobs:
               source, count = re.subn(pattern, replacement, source, count=1)
               if count != 1:
                   raise SystemExit(f'Gradle version setting not found: {pattern}')
+          # Capacitor Background Runner ships an Android JS engine AAR in its
+          # plugin directory. Capacitor's generated Gradle file does not register it.
+          background_runner_repo = "dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'"
+          if background_runner_repo not in source:
+              raise SystemExit('Cannot find Capacitor flatDir Gradle repository')
+          source = source.replace(
+              background_runner_repo,
+              background_runner_repo + "\n            dirs '../../node_modules/@capacitor/background-runner/android/src/main/libs', 'libs'",
+              1,
+          )
           gradle.write_text(source, encoding='utf-8')
           print(f'Android versionName={version} versionCode={os.environ["ANDROID_VERSION_CODE"]}')
           PY
