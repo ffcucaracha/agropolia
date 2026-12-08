@@ -1,8 +1,9 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api, deviceId } from '../api/client'
 import { useAuthStore, type TokenPair } from '../auth/store'
 import { Layout } from '../components/Layout'
+import { consentParagraphs, CONSENT_VERSION } from './consentText'
 
 type AuthConfig = { methods: string[]; otp_ttl_seconds: number; otp_resend_cooldown_seconds: number }
 
@@ -24,6 +25,7 @@ export function RegisterPage() {
   const [inn, setInn] = useState('')
   const [orgName, setOrgName] = useState('')
   const [consent, setConsent] = useState(false)
+  const consentDialog = useRef<HTMLDialogElement>(null)
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
 
@@ -87,7 +89,7 @@ export function RegisterPage() {
         organization_type: orgType,
         organization_inn: inn,
         organization_name: orgName,
-        consent_version: 'i0-pd-1',
+        consent_version: CONSENT_VERSION,
         consent_accepted: consent,
       }) })
       await setTokens(tokens)
@@ -121,9 +123,15 @@ export function RegisterPage() {
       <label>Тип хозяйства<select value={orgType} onChange={(e) => setOrgType(e.target.value as 'SHO' | 'KFH')}><option value="KFH">КФХ</option><option value="SHO">СХО</option></select></label>
       <label>ИНН<input inputMode="numeric" value={inn} onChange={(e) => setInn(e.target.value)} required /></label>
       <label>Название хозяйства<input value={orgName} onChange={(e) => setOrgName(e.target.value)} required /></label>
-      <label className="checkbox"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} required />Согласен на обработку персональных данных</label>
+      <div className="checkbox consent-checkbox"><input id="personal-data-consent" type="checkbox" aria-label="Согласен на обработку персональных данных" checked={consent} onChange={(e) => setConsent(e.target.checked)} required /><span><label htmlFor="personal-data-consent">Согласен с </label><button type="button" className="consent-link" onClick={() => consentDialog.current?.showModal()}>согласием на обработку персональных данных</button></span></div>
+      <a href="/privacy-policy" target="_blank" rel="noopener noreferrer">Политика обработки персональных данных</a>
       <button className="button primary" disabled={pending}>Создать хозяйство</button>
     </form>}
+    <dialog ref={consentDialog} className="consent-dialog" aria-labelledby="consent-title">
+      <div className="consent-dialog-header"><h2 id="consent-title">Согласие на обработку персональных данных</h2><button type="button" className="consent-close" aria-label="Закрыть" onClick={() => consentDialog.current?.close()}>×</button></div>
+      <div className="consent-content">{consentParagraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+      <button type="button" className="button secondary" onClick={() => consentDialog.current?.close()}>Закрыть</button>
+    </dialog>
     {error && <p className="error">{error}</p>}
   </section></Layout>
 }
